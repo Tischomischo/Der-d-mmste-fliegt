@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Der Dümmste fliegt</title>
+<meta name="claude:search" content="Partyspiel als Quiz für 3 bis 10 Personen an einem Gerät. Eine Spielleitung stellt Fragen aus Kategorien wie Allgemeinwissen, Essen mit Bildern, Valorant, Ü18, Abgefahren und Lustig, die Gruppe wählt nach jeder Runde die dümmste Antwort, und diese Person verliert ein Leben. Knallige Spielshow-Optik.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap');
+:root{--bg:#2b1d6e;--card:#fff;--ink:#1b1340;--hot:#ffd23f;--no:#e5383b;--yes:#1f9d63;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#fff;font:500 1.05rem/1.45 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1.25rem}
+h1{font-size:clamp(2.4rem,11vw,3.8rem);line-height:.95;margin:.5rem 0 1rem;font-weight:800;color:var(--hot);transform:rotate(-3deg)}
+h2{font-size:1.7rem;line-height:1.15;margin:.3rem 0 1rem}
+.card{background:var(--card);color:var(--ink);border-radius:1rem;padding:1.1rem;margin:.8rem 0;box-shadow:0 .4rem 0 var(--hot)}
+input,textarea,select{width:100%;font:inherit;padding:.6rem;border:2px solid #8a80b8;border-radius:.5rem;margin:.25rem 0;background:#fff;color:var(--ink)}
+button{font:800 1.1rem 'Bricolage Grotesque',system-ui,sans-serif;width:100%;padding:.85rem;margin:.35rem 0;border:0;border-radius:.7rem;background:var(--hot);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.yes{background:var(--yes);color:#fff}.no{background:var(--no);color:#fff}
+.row{display:flex;gap:.6rem}
+.players{display:flex;flex-wrap:wrap;gap:.4rem}
+.p{background:#fff2;border-radius:.5rem;padding:.2rem .6rem}.out{opacity:.4;text-decoration:line-through}
+.timer{font-size:2.5rem;font-weight:800;text-align:center}
+/* Show-Look */
+body{background:#0b0420;min-height:100vh;overflow-x:hidden}
+body::before,body::after{content:'';position:fixed;z-index:-1;pointer-events:none}
+body::before{inset:-50%;background:conic-gradient(from 0deg,#0b0420,#7b1fff55,#0b0420,#ff008855,#0b0420,#00e5ff55,#0b0420);animation:spin 14s linear infinite}
+body::after{inset:0;background:radial-gradient(circle,#fff5 1px,transparent 2px) 0 0/28px 28px,radial-gradient(ellipse at 50% 0,#ffd23f44,transparent 60%);opacity:.6}
+h1{color:#fff;text-align:center;text-transform:uppercase;text-shadow:0 0 8px #fff,0 0 20px #ff0088,0 0 45px #ff0088,5px 5px 0 #7b1fff;animation:pulse 1.6s ease-in-out infinite}
+h2{text-shadow:0 0 14px #00e5ff}.card h2{text-shadow:none}
+.card{background:linear-gradient(#160a3a,#160a3a) padding-box,linear-gradient(120deg,#ff0088,#ffd23f,#00e5ff,#7b1fff,#ff0088) border-box;background-size:300% 300%;border:4px solid transparent;color:#fff;box-shadow:0 0 30px #7b1fffaa;animation:flow 4s linear infinite}
+button{text-transform:uppercase;letter-spacing:.04em;background:linear-gradient(100deg,#ffd23f 30%,#fff8c9 48%,#ffd23f 66%);background-size:250% 100%;box-shadow:0 6px 0 #a86b00,0 0 22px #ffd23f88;animation:flow 2.8s linear infinite}
+button:active{transform:translateY(5px);box-shadow:0 1px 0 #a86b00}
+button.yes{background:#00c46a;box-shadow:0 6px 0 #00693a,0 0 24px #00ff8a99}
+button.no{background:#ff2250;box-shadow:0 6px 0 #8d0022,0 0 24px #ff225099}
+.p{border:1px solid #00e5ff;box-shadow:0 0 10px #00e5ff88}
+.timer{font-size:4.5rem;color:#ffd23f;text-shadow:0 0 25px #ff0088}
+.enter>*{animation:pop .45s cubic-bezier(.2,1.6,.4,1) backwards}.enter>.card{animation:pop .45s backwards,flow 4s linear infinite}
+.enter>:nth-child(2){animation-delay:.08s}.enter>:nth-child(n+3){animation-delay:.16s}
+.shake{animation:shake .6s}
+.conf{position:fixed;top:-20px;width:10px;height:16px;pointer-events:none;animation:fall 3s linear forwards}
+@keyframes spin{to{transform:rotate(1turn)}}
+@keyframes flow{to{background-position:-250% 0}}
+@keyframes pulse{50%{transform:rotate(-3deg) scale(1.05)}}
+@keyframes pop{from{opacity:0;transform:scale(.6) translateY(30px)}}
+@keyframes shake{20%,60%{transform:translateX(-14px) rotate(-2deg)}40%,80%{transform:translateX(14px) rotate(2deg)}}
+@keyframes fall{to{transform:translateY(110vh) rotate(900deg)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}.conf{display:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const BASE=`Hauptstadt von Schweden?|Stockholm
+Hauptstadt der Türkei?|Ankara
+Wie viele Stunden hat eine Woche?|168
+Was liegt weiter nördlich: Rom oder New York?|Rom
+Welches Land hat mehr Einwohner: Nigeria oder Russland?|Nigeria
+In welchem Land stehen die Pyramiden von Chichén Itzá?|Mexiko
+Welches Land hat die meisten Zeitzonen, Überseegebiete mitgezählt?|Frankreich
+Wie heißt das kleinste Land der Welt?|Vatikanstadt
+Wie viele Sterne hat die Flagge der USA?|50
+Welches Land schenkte den USA die Freiheitsstatue?|Frankreich
+Welche Landesflagge ist nicht rechteckig?|Nepal
+Wie viele Buchstaben hat das deutsche Alphabet ohne Umlaute und ß?|26
+Was ist 3 plus 3 mal 3?|12
+Wie viele Nullen hat eine Milliarde?|9
+Welches ist das größte Organ des Menschen?|Die Haut
+Hauptstadt von Portugal?|Lissabon
+Hauptstadt von Norwegen?|Oslo
+Hauptstadt von Ägypten?|Kairo
+Hauptstadt von Österreich?|Wien
+Hauptstadt von Polen?|Warschau
+Hauptstadt von Griechenland?|Athen
+Hauptstadt von Argentinien?|Buenos Aires
+Auf welchem Kontinent liegt Peru?|Südamerika
+Welches ist das flächengrößte Land der Erde?|Russland
+Durch welche Stadt fließt die Themse?|London
+Welches Meer liegt westlich von Schleswig-Holstein?|Nordsee
+Wie viele Planeten hat unser Sonnensystem?|8
+Welcher ist der größte Planet?|Jupiter
+Chemisches Zeichen für Gold?|Au
+Chemisches Zeichen für Eisen?|Fe
+Wie viele Knochen hat ein Erwachsener ungefähr: 106, 206 oder 406?|206
+Was ist 9 mal 13?|117
+Was ist ein Viertel von 360?|90
+Wie viele Grad hat die Winkelsumme im Dreieck?|180
+Wie viele Jahre hat ein Jahrtausend?|1000
+Wer schrieb „Romeo und Julia“?|Shakespeare
+Wer malte „Die Sternennacht“?|Vincent van Gogh
+Wer entwickelte die Relativitätstheorie?|Albert Einstein
+Wer war der erste Bundeskanzler der Bundesrepublik?|Konrad Adenauer
+In welchem Jahr war die deutsche Wiedervereinigung?|1990
+In welchem Jahr endete der Zweite Weltkrieg?|1945
+Wie viele Saiten hat eine normale Gitarre?|6
+Wie viele Felder hat ein Schachbrett?|64
+Wie heißt die Hauptstadt von Australien?|Canberra
+Wie viele Bundesländer hat Deutschland?|16
+Wie viele Beine hat eine Spinne?|8
+Welcher Planet ist der Sonne am nächsten?|Merkur
+In welchem Jahr fiel die Berliner Mauer?|1989
+Was ist 7 mal 8?|56
+Wer malte die Mona Lisa?|Leonardo da Vinci
+Welches Element hat das Zeichen O?|Sauerstoff
+Wie heißt der längste Fluss, der durch Deutschland fließt?|Donau (Rhein ist der längste Abschnitt innerhalb Deutschlands)
+Wie viele Minuten hat ein Tag?|1440
+Welches ist das größte Säugetier?|Blauwal
+Was ist die Hauptstadt von Kanada?|Ottawa
+Wie viele Spieler einer Fußballmannschaft stehen am Anfang auf dem Platz?|11
+Wer schrieb „Faust“?|Goethe
+Welches Gas nehmen Pflanzen bei der Fotosynthese auf?|Kohlendioxid
+Wie heißt der größte Ozean?|Pazifik
+Welche Farbe entsteht aus Blau und Gelb?|Grün
+In welcher Stadt steht der Eiffelturm?|Paris
+Wie viele Seiten hat ein Sechseck?|6
+Was ist die Währung in Japan?|Yen
+Wer war der erste Mensch auf dem Mond?|Neil Armstrong
+Bei wie viel Grad Celsius gefriert Wasser bei Normaldruck?|0
+Wie viele Zähne hat ein Erwachsener normalerweise mit Weisheitszähnen?|32
+Welches Land hat die Form eines Stiefels?|Italien
+Was ist die Hauptstadt von Bayern?|München
+Wie heißt das härteste natürliche Mineral?|Diamant
+Wie viele Kontinente zählt man in Deutschland üblicherweise?|7
+Welches Tier gilt als das schnellste an Land?|Gepard
+Was ist die Wurzel aus 144?|12
+Wer erfand den Buchdruck mit beweglichen Lettern in Europa?|Johannes Gutenberg
+In welchem Jahr begann der Zweite Weltkrieg?|1939
+Wie nennt man ein junges Schaf?|Lamm
+Welche Blutkörperchen transportieren Sauerstoff?|Rote
+Wie heißt der höchste Berg Deutschlands?|Zugspitze
+Wie viele Karten hat ein Skatspiel?|32
+Was ist die Hauptstadt der Schweiz (Regierungssitz)?|Bern
+Welcher Planet ist für seine großen Ringe bekannt?|Saturn
+Wie viele Ringe hat das olympische Symbol?|5
+Aus welchem Land stammt die Pizza Margherita?|Italien
+Wofür steht „WWW“?|World Wide Web
+Welches Organ pumpt das Blut?|Herz
+Wie viele Sekunden hat eine Stunde?|3600
+Wer komponierte „Für Elise“?|Beethoven
+Was ist die Hauptstadt von Spanien?|Madrid
+Welche Zahl ist die römische X?|10
+Wie heißt die größte heiße Wüste der Erde?|Sahara
+Wie viele Tage hat ein Schaltjahr?|366
+Welches Metall ist bei Raumtemperatur flüssig?|Quecksilber
+Wie heißt die Königin im Bienenvolk auf Englisch?|Queen
+Was ist 15 Prozent von 200?|30`;
+const CATS={'Allgemeinwissen':BASE,
+'Valorant':`Wie heißt Sovas Ultimate?|Hunter's Fury (Zorn des Jägers)
+Welche Waffe kostet mehr: Spectre oder Bulldog?|Bulldog
+Welcher Duellant kehrt beim Tod während seiner Ultimate an seine Markierung zurück?|Phoenix
+Welche Agentin heilt sich und wird mit ihrer Fähigkeit unverwundbar: Reyna oder Raze?|Reyna
+Wie heißt Razes Ultimate?|Showstopper
+Wie heißt Brimstones Ultimate?|Orbital Strike
+Welche Agentin hat einen Geschützturm: Killjoy oder Viper?|Killjoy
+Welcher Agent nutzt Teleporter-Anker und kommt aus Frankreich?|Chamber
+Wie viele Ultimate-Punkte gibt ein Kill normalerweise?|1
+Was ist ein Ace?|Ein Spieler eliminiert alle fünf Gegner
+Zu welcher Rolle gehört Jett?|Duellant
+Zu welcher Rolle gehört Brimstone?|Controller
+Zu welcher Rolle gehört Sova?|Initiator
+Zu welcher Rolle gehört Cypher?|Wächter (Sentinel)
+Welcher Agent nutzt einen Aufklärungspfeil?|Sova
+Welche Agentin stellt eine Eiswand auf?|Sage
+Welcher Agent legt Stolperdrähte und eine Spycam?|Cypher
+Welche Agentin hat den Boom Bot?|Raze
+Welche Agentin setzt eine Giftwand?|Viper
+Aus welchem Land kommt Jett?|Südkorea
+Aus welchem Land kommt Phoenix?|Großbritannien
+Aus welchem Land kommt Reyna?|Mexiko
+Aus welchem Land kommt Cypher?|Marokko
+Was kostet die Phantom?|2900
+Was kostet die Sheriff?|800
+Wie viele Credits kann man höchstens besitzen?|9000
+Wie viele Spike-Sites hat die Map Ascent?|2
+Welche zwei Seiten gibt es?|Angreifer und Verteidiger
+Welche Firma entwickelt Valorant?|Riot Games
+In welchem Jahr erschien Valorant?|2020
+Wie viele Spieler hat ein Team im normalen Modus?|5
+Wie viele Runden braucht man im Standardmatch zum Sieg (ohne Verlängerung)?|13
+Wie heißt die Bombe in Valorant?|Spike
+Welcher Agent kann tote Teammitglieder wiederbeleben (Sage, Skye oder Omen)?|Sage
+Aus welchem Land kommt Killjoy?|Deutschland
+Wie heißt Jetts Ultimate?|Blade Storm (Klingensturm)
+Was kostet die Vandal?|2900
+Was kostet die Operator?|4700
+Wie heißt der höchste Rang?|Radiant
+Wie heißt der niedrigste Rang?|Iron (Eisen)
+Welche Pistole bekommt man gratis?|Classic
+Welche Map hatte als erste drei Spike-Sites?|Haven
+Auf welcher bekannten Map gibt es Teleporter: Bind, Ascent oder Split?|Bind
+Aus welchem Land kommt Raze?|Brasilien
+Wie viele Sekunden dauert es, bis der Spike explodiert?|45
+Wie viele Sekunden dauert ein komplettes Entschärfen?|7`,
+'Ü18':`Was ist stärker: Bier oder Wein, nach üblichem Alkoholgehalt?|Wein
+Wie viel Alkohol hat Wodka mindestens in der EU?|37,5 %
+Woraus wird Met gemacht?|Honig
+Aus welchem Land kommt Ouzo?|Griechenland
+Welche Farbe hat Absinth klassischerweise?|Grün
+Hilft Kaffee, schneller nüchtern zu werden?|Nein
+Aus welchen Zutaten darf Bier nach dem Reinheitsgebot bestehen?|Wasser, Malz, Hopfen, Hefe
+Welche Spirituose ist die Basis eines Gin Tonic?|Gin
+Welche Spirituose steckt im Caipirinha?|Cachaça
+Aus welchem Land kommt Guinness?|Irland
+Woraus wird Wein gemacht?|Trauben
+Welche Spirituose ist die Basis einer Margarita?|Tequila
+Welche Spirituose ist die Basis eines Moscow Mule?|Wodka
+Ab welchem Alter darf man in Deutschland Tabak kaufen?|18
+Wie heißt die Pille für den Notfall umgangssprachlich?|Pille danach
+Welcher Stoff im Tabak macht vor allem abhängig?|Nikotin
+Wie hoch ist die Promillegrenze für Fahranfänger?|0,0
+Wie nennt man den Kopfschmerz nach einer Partynacht?|Kater
+Ab welchem Alter darf man in Deutschland Schnaps kaufen?|18
+Aus welcher Pflanze wird Tequila gemacht?|Blaue Agave
+Welcher Alkohol ist die Basis eines Mojito?|Rum
+Ab wie viel Promille ist Autofahren in Deutschland auch ohne Ausfallerscheinungen eine Ordnungswidrigkeit (nach der Probezeit, ab 21)?|0,5
+Wofür steht die Abkürzung STI?|Sexuell übertragbare Infektion
+Welches Verhütungsmittel schützt auch gut vor vielen Geschlechtskrankheiten?|Kondom
+Wie lange dauert eine Schwangerschaft ungefähr in Wochen?|40
+Welches Hormon nennt man oft Kuschelhormon?|Oxytocin
+Welche Stadt ist für ihr Rotlichtviertel De Wallen bekannt?|Amsterdam
+Welches Organ baut den meisten Alkohol ab?|Leber
+Ab welchem Alter darf man in Deutschland in eine Spielbank (mindestens)?|18 (in manchen Bundesländern 21)
+Woraus wird klassischer Sake gebraut?|Reis`,
+'Abgefahren':`Welches Lebensmittel verdirbt bei richtiger Lagerung praktisch nie: Honig oder Butter?|Honig
+Wie lange dauerte der Hundertjährige Krieg: 100 oder 116 Jahre?|116
+Gegen welche Vögel führte Australiens Militär 1932 einen „Krieg“?|Emus
+In welchem Land darf man Meerschweinchen nicht einzeln halten?|Schweiz
+Was wurde zuerst erfunden: das Feuerzeug oder das Streichholz?|Das Feuerzeug
+Welches Tier kann seinen Magen ausstülpen, um zu fressen?|Seestern
+Wie heißt eine Gruppe von Krähen auf Englisch: a murder oder a robbery?|A murder
+Welcher Teil des Rhabarbers ist giftig genug, dass man ihn nicht isst?|Die Blätter
+Welches Tier schläft oft mit einer Gehirnhälfte: Delfin oder Hund?|Delfin
+Welche Farbe hat das Blut eines Oktopus?|Blau
+Wie viele Halswirbel hat eine Giraffe?|7
+Bei welcher Tierart werden die Männchen trächtig?|Seepferdchen
+Welches Tier kann nach heutigem Wissen mit dem Hintern atmen: manche Schildkröten oder Pinguine?|Manche Schildkröten
+Welches Gewürz wird aus Krokusblüten gewonnen?|Safran
+Wie heißt die Angst vor Spinnen?|Arachnophobie
+Sind Erdnüsse botanisch Nüsse oder Hülsenfrüchte?|Hülsenfrüchte
+Welcher Vogel kann rückwärts fliegen?|Kolibri
+Welches Säugetier legt Eier: Schnabeltier oder Biber?|Schnabeltier
+Welche Tiere haben Fingerabdrücke, die unseren sehr ähneln?|Koalas
+Wie viele Mägen beziehungsweise Magenkammern hat eine Kuh?|4 Kammern
+Was ist der größte lebende Vogel?|Strauß
+Wie viele Herzen hat ein Oktopus?|3
+Welche Form hat der Kot eines Wombats?|Würfelförmig
+Ist die Banane botanisch eine Beere?|Ja
+Welches ist das Nationaltier Schottlands?|Einhorn
+Was ist länger auf der Venus: ein Tag (Drehung um sich selbst) oder ein Jahr?|Der Tag
+Womit schmecken Schmetterlinge unter anderem?|Mit den Füßen
+Was lebte näher an der Mondlandung: Kleopatra oder der Bau der Cheops-Pyramide?|Kleopatra lebte näher an der Mondlandung
+Was wurde früher gegründet: Nintendo oder die Deutsche Bahn AG?|Nintendo (1889)
+Welche Farbe hat die Haut eines Eisbären?|Schwarz
+Was ist älter: die Universität Oxford oder die Aztekenstadt Tenochtitlan?|Oxford
+Wodurch werden Flamingos rosa?|Durch ihre Nahrung
+Welches Säugetier kann aktiv fliegen?|Fledermaus`,
+'Essen':`Woraus besteht Guacamole hauptsächlich?|Avocado|🥑🥣
+Welche Hülsenfrucht ist die Basis von Hummus?|Kichererbsen|🧆🫓
+Aus welchem Land kommt Sushi in seiner heutigen Form?|Japan|🍣🥢
+Woraus wird Tofu gemacht?|Sojabohnen|🥢🥗
+Aus welchen Nüssen oder Kernen macht man Marzipan?|Mandeln|🍬🎄
+Welche Kerne gehören in ein klassisches Pesto Genovese?|Pinienkerne|🍝🌿
+Aus welchem Land kommt Paella?|Spanien|🥘
+Aus welchem Land kommt Kimchi?|Korea|🌶️🥬
+Welcher Käse gehört in ein klassisches Tiramisu?|Mascarpone|🍰☕
+Welches Gemüse wird zu Sauerkraut?|Weißkohl|🌭🍽️
+Was sind Rosinen?|Getrocknete Weintrauben|🧁
+Von welcher Pflanzenfamilie stammt echte Vanille?|Orchideen|🍦
+Was hat mehr Vitamin C pro 100 g: rote Paprika oder Zitrone?|Rote Paprika|🫑🍋
+Aus welchem Land kommt Gouda?|Niederlande|🧀
+Woraus wird Popcorn gemacht?|Mais|🍿🎬
+Woraus wird Schokolade hauptsächlich gewonnen?|Kakaobohnen|🍫
+Womit wird günstiges Wasabi meist gemacht?|Meerrettich|🍣🔥
+Wie lange braucht eine Ananaspflanze etwa bis zur ersten Frucht: 2 Monate oder über ein Jahr?|Über ein Jahr|🍍⏳
+Welches österreichische Gebäck gilt als Vorläufer des Croissants?|Kipferl|🥐
+Welche Frucht hat ihren Kern außen am sogenannten Apfel hängen?|Cashew|🍎🥜`,
+'Lustig':`Wie viele Geburtstage hat ein Mensch im Durchschnitt?|Einen, der Rest sind Jahrestage
+Ein Flugzeug stürzt genau auf der Grenze ab. Wo begräbt man die Überlebenden?|Gar nicht, sie leben
+Was steht mitten in Paris?|Der Buchstabe r
+Ein Vater und Sohn sind zusammen 36, der Vater ist 30 Jahre älter. Wie alt ist der Sohn?|3
+Ein Schläger und ein Ball kosten 1,10 Euro, der Schläger 1 Euro mehr. Was kostet der Ball?|5 Cent
+Wie lange braucht man für ein 3-Minuten-Ei, wenn man 4 Eier zusammen kocht?|3 Minuten
+Welches Wort wird in jedem Wörterbuch falsch geschrieben?|„falsch“
+Was kann man mit der linken Hand halten, aber nie mit der rechten?|Die rechte Hand oder den rechten Ellenbogen
+Wenn ein elektrischer Zug nach Norden fährt, wohin zieht der Rauch?|Er hat keinen Rauch
+Was wird größer, je mehr man davon wegnimmt?|Ein Loch
+Was läuft, hat aber keine Beine?|Zum Beispiel die Nase, Wasser oder die Zeit
+Was hat ein Auge, kann aber nicht sehen?|Nadel
+Was hat Blätter, ist aber kein Baum?|Buch
+Was kommt einmal in der Minute, zweimal im Moment, aber nie in der Stunde?|Der Buchstabe M
+Wie viele Monate haben 30 Tage?|11 (alle außer Februar haben mindestens 30)
+Du nimmst 2 Äpfel von 3 weg. Wie viele hast du?|2
+Ein Bauer hat 17 Schafe, alle außer 9 sterben. Wie viele leben?|9
+Was kann um die Welt reisen und bleibt in einer Ecke?|Briefmarke
+Was muss man erst zerbrechen, bevor man es benutzen kann?|Ein Ei
+Was hat vier Beine und kann nicht laufen?|Tisch oder Stuhl
+Was wird beim Trocknen immer nasser?|Handtuch
+Was hat Zähne, kann aber nicht beißen?|Kamm (auch Säge)
+Welcher Monat hat 28 Tage?|Alle
+Ein Hahn legt ein Ei auf ein Dach. Auf welche Seite rollt es?|Hähne legen keine Eier
+Du überholst beim Rennen den Zweiten. Auf welchem Platz bist du?|Zweiter
+Was kann man brechen, ohne es anzufassen?|Ein Versprechen (auch Schweigen)
+Was gehört dir, aber andere benutzen es öfter als du?|Dein Name
+Wie viele Tiere jeder Art nahm Mose mit auf die Arche?|Keine, das war Noah
+Was hat einen Hals, aber keinen Kopf?|Flasche
+Was ist schwerer: ein Kilo Federn oder ein Kilo Steine?|Gleich schwer
+Wie oft kann man 5 von 25 abziehen?|Einmal, danach sind es 20
+Was geht durch Städte und Felder, bewegt sich aber nie?|Die Straße`};
+let on=['Allgemeinwissen','Essen','Valorant','Abgefahren','Lustig'];
+const app=document.getElementById('app');
+let P=[],S={lives:3,per:2,time:20},pool=[],own='',names='',queue=[],qi=0,round=0,wrong=[],timer;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const alive=()=>P.filter(p=>p.l>0);
+function show(h,buttons=[]){
+  clearInterval(timer);
+  app.innerHTML=h+buttons.map((b,i)=>`<button id="b${i}" class="${b[2]||''}">${b[0]}</button>`).join('');
+  buttons.forEach((b,i)=>document.getElementById('b'+i).onclick=b[1]);
+  if(!h.startsWith('<h1>Der Dümmste')){
+    const r=document.createElement('button');r.textContent='Neustart';r.style.cssText='background:transparent;color:#fff;border:2px solid #fff;margin-top:2rem';
+    r.onclick=()=>{if(r.dataset.sure)return setup();r.dataset.sure=1;r.textContent='Wirklich neu starten? Nochmal tippen'};
+    app.append(r);
+  }
+  app.className='';void app.offsetWidth;
+  app.className=/fliegt raus|verliert ein Leben/.test(h)?'shake':'enter';
+  if(/ gewinnt!<\/h1>/.test(h))for(let i=0;i<120;i++){
+    const c=document.createElement('i');c.className='conf';
+    c.style.cssText=`left:${Math.random()*100}vw;background:hsl(${Math.random()*360} 100% 60%);animation-delay:${Math.random()*2}s`;
+    document.body.append(c);setTimeout(()=>c.remove(),5200);
+  }
+  scrollTo(0,0);
+}
+const board=()=>`<div class="players">${P.map(p=>`<span class="p ${p.l?'':'out'}">${esc(p.n)} ${'❤️'.repeat(p.l)}</span>`).join('')}</div>`;
+function draw(){
+  if(!pool.length){
+    const extra=own.split('\n').filter(l=>l.includes('|'));
+    pool=mix(on.flatMap(c=>CATS[c].split('\n')).concat(extra));
+  }
+  return pool.pop().split('|');
+}
+function setup(){
+  show(`<h1>Der Dümmste fliegt</h1><p>Eine Person ist Spielleitung, hält das Gerät, liest vor und sieht die Lösungen.</p>
+  <div class="card"><label>Mitspielende, ein Name pro Zeile (3 bis 10)<textarea id="n" rows="5">${esc(names)}</textarea></label>
+  <p>Kategorien (Ü18 nur, wenn alle volljährig sind)</p>${Object.keys(CATS).map(c=>`<label style="display:block"><input type="checkbox" style="width:auto" value="${c}" ${on.includes(c)?'checked':''}> ${c}</label>`).join('')}
+  <label>Leben<input id="l" type="number" min="1" max="10" value="${S.lives}"></label>
+  <label>Fragen pro Person und Runde<input id="f" type="number" min="1" max="5" value="${S.per}"></label>
+  <label>Sekunden pro Frage (0 = ohne Zeit)<input id="t" type="number" min="0" max="120" value="${S.time}"></label>
+  <label>Eigene Fragen (optional), je Zeile: Frage|Antwort<textarea id="o" rows="3">${esc(own)}</textarea></label><p id="e" role="alert"></p></div>`,
+  [['Spiel starten',()=>{
+    const v=id=>document.getElementById(id).value;
+    names=v('n');own=v('o');
+    const list=[...new Set(names.split('\n').map(x=>x.trim()).filter(Boolean))];
+    if(list.length<3||list.length>10){document.getElementById('e').textContent='Bitte 3 bis 10 verschiedene Namen eintragen.';return}
+    const sel=[...document.querySelectorAll('[type=checkbox]:checked')].map(x=>x.value);
+    if(!sel.length){document.getElementById('e').textContent='Bitte mindestens eine Kategorie wählen.';return}
+    on=sel;
+    S={lives:Math.min(10,Math.max(1,parseInt(v('l'))||3)),per:Math.min(5,Math.max(1,parseInt(v('f'))||2)),time:Math.max(0,parseInt(v('t'))||0)};
+    P=list.map(n=>({n,l:S.lives}));pool=[];round=0;startRound();
+  }]]);
+}
+function startRound(){
+  round++;wrong=[];qi=0;
+  const a=mix(alive().slice());
+  if(a.length===2)return duel(a,[0,0],0);
+  queue=[];for(let i=0;i<S.per;i++)queue.push(...a);
+  show(`<h2>Runde ${round}</h2>${board()}`,[['Erste Frage',ask]]);
+}
+function question(title,q,done){
+  show(`<h2>${title}</h2><div class="card">${q[2]?`<div role="img" aria-label="Bild zur Frage" style="font-size:5rem;text-align:center">${esc(q[2])}</div>`:''}<h2>${esc(q[0])}</h2><div class="timer" id="c"></div>
+  <button type="button" aria-expanded="false" onclick="const a=this.nextElementSibling;a.hidden=!a.hidden;this.textContent=a.hidden?'Antwort anzeigen':'Antwort verbergen';this.setAttribute('aria-expanded',!a.hidden)">Antwort anzeigen</button><p hidden style="font-size:1.5rem;text-align:center"><b>${esc(q[1])}</b></p>
+  <input id="said" placeholder="Falsche Antwort notieren (optional)" aria-label="Gegebene Antwort"></div>`,
+  [['Richtig',()=>done(true),'yes'],['Falsch oder keine Antwort',()=>done(false,document.getElementById('said').value.trim()),'no'],
+   ['Andere Frage',()=>{q.splice(0,3,...draw());question(title,q,done)}]]);
+  if(S.time){
+    let t=S.time;const c=document.getElementById('c');c.textContent=t;
+    timer=setInterval(()=>{c.textContent=--t>0?t:'Zeit um!';if(t<=0)clearInterval(timer)},1000);
+  }
+}
+function ask(){
+  if(qi>=queue.length)return review();
+  const p=queue[qi],q=draw();
+  question(`${esc(p.n)} ist dran`,q,function done(ok,said){
+    wrong.push({p,q,ok,said});
+    qi++;ask();
+  });
+}
+function review(){
+  const c=alive(),n=c.map(()=>0);
+  show(`<h2>Abstimmung nach Runde ${round}</h2><p>Wer hat die dümmste Antwort gegeben? Tippt für jede Stimme auf + und zieht dann ein Leben ab.</p>
+  ${c.map((p,i)=>`<div class="card"><b>${esc(p.n)}</b> ${'❤️'.repeat(p.l)}
+  ${wrong.filter(w=>w.p===p).map(w=>`<p style="border-left:6px solid ${w.ok?'#00c46a':'#ff2250'};padding-left:.6rem">${w.ok?'✅ Richtig':'❌ Falsch'}<br>${esc(w.q[0])}<br>${w.ok?'':`Gesagt: ${esc(w.said||'(nichts notiert)')}<br>`}Lösung: ${esc(w.q[1])}</p>`).join('')}
+  <div class="row"><button class="no" data-i="${i}" data-d="-1" aria-label="Stimme entfernen">−</button><button data-i="${i}" data-d="1" aria-label="Stimme geben">+</button></div>
+  <p>Stimmen: <b id="v${i}">0</b></p></div>`).join('')}<p id="e" role="alert"></p>`,
+  [['Leben abziehen',()=>{
+    const max=Math.max(...n),top=c.filter((p,i)=>n[i]===max);
+    if(!max){document.getElementById('e').textContent='Es wurde noch nicht abgestimmt.';return}
+    const count=new Map(c.map((p,i)=>[p,n[i]]).filter(x=>x[1]));
+    if(top.length>1)return tie(top,count);
+    fly(top[0],new Map(c.map((p,i)=>[p,n[i]]).filter(x=>x[1])),false);
+  }],['Lieber geheim abstimmen',()=>vote(alive(),alive())],['Niemand verliert ein Leben',startRound]]);
+  app.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{const i=+x.dataset.i;n[i]=Math.max(0,n[i]+ +x.dataset.d);document.getElementById('v'+i).textContent=n[i]});
+}
+function vote(voters,only){
+  const count=new Map();let i=0;
+  const first=!only||only.length===alive().length;
+  const cands=only||[...new Set(wrong.map(w=>w.p))];
+  (function next(){
+    if(i===voters.length){
+      const max=Math.max(...count.values()),top=[...count.keys()].filter(p=>count.get(p)===max);
+      return top.length>1?tie(top,count):fly(top[0],count,false);
+    }
+    const v=voters[i],opts=cands.filter(c=>c!==v);
+    if(!opts.length){i++;return next()}
+    show(`<h2>Gerät an ${esc(v.n)}</h2><p>Nur du schaust hin.</p>`,[['Ich bin ’s',()=>
+      show(`<h2>${esc(v.n)}, wer war am dümmsten?</h2>`,opts.map(c=>[esc(c.n),()=>{count.set(c,(count.get(c)||0)+1);i++;next()}]))]]);
+  })();
+}
+function tie(t,count){
+  show(`<h1>Stechen!</h1><h2>Gleichstand: ${t.map(p=>esc(p.n)).join(' gegen ')}</h2><p>Jede Person bekommt eine Zusatzfrage. Wer als Einzige falsch liegt, verliert ein Leben. Sonst geht es weiter.</p>`,[['Stechen starten',()=>stechen(t,count)]]);
+}
+function stechen(t,count){
+  let i=0;const miss=[];
+  (function next(){
+    if(i===t.length)return miss.length===1?fly(miss[0],count,false):stechen(miss.length?miss:t,count);
+    const p=t[i];
+    question(`Stechen: ${esc(p.n)}`,draw(),ok=>{if(!ok)miss.push(p);i++;next()});
+  })();
+}
+function fly(p,count,lot){
+  p.l--;
+  const result=[...count].map(([c,n])=>`${esc(c.n)}: ${n}`).join(', ');
+  const end=alive().length===1;
+  show(`<h1>${esc(p.n)} ${p.l?'verliert ein Leben':'fliegt raus!'}</h1><p>${result?'Stimmen: '+result:'Als einzige Person falsch geantwortet.'}${lot?'. Wieder Gleichstand, das Los hat entschieden.':''}</p>${board()}`,
+  [[end?'Sieger anzeigen':'Nächste Runde',end?()=>win(alive()[0]):startRound]]);
+}
+function duel(a,score,n){
+  if(n>=20&&n%2===0&&score[0]!==score[1])return win(a[score[0]>score[1]?0:1]);
+  const i=n%2;
+  const go=()=>question(`Finale: ${esc(a[i].n)}, ${n<20?'Frage '+(Math.floor(n/2)+1)+' von 10':'Stechen'}<br>${esc(a[0].n)} ${score[0]} : ${score[1]} ${esc(a[1].n)}`,draw(),ok=>{if(ok)score[i]++;duel(a,score,n+1)});
+  if(n===0)return show(`<h2>Finale: ${esc(a[0].n)} gegen ${esc(a[1].n)}</h2><p>Je 10 Fragen abwechselnd, ohne Abstimmung. Bei Gleichstand geht es paarweise weiter, bis eine Person vorne liegt. Die Leben zählen jetzt nicht mehr.</p>`,[['Finale starten',go]]);
+  go();
+}
+function win(p){show(`<h1>${esc(p.n)} gewinnt!</h1><p>Alle anderen sind geflogen.</p>`,[['Neues Spiel',setup]])}
+setup();
+</script>
+</body>
+</html>
