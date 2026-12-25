@@ -51,6 +51,7 @@ button.no{background:#ff2250;box-shadow:0 6px 0 #8d0022,0 0 24px #ff225099}
 </head>
 <body>
 <main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 const BASE=`Hauptstadt von Schweden?|Stockholm
 Hauptstadt der Türkei?|Ankara
@@ -358,8 +359,10 @@ function setup(){
     S={lives:Math.min(10,Math.max(1,parseInt(v('l'))||3)),per:Math.min(5,Math.max(1,parseInt(v('f'))||2)),time:Math.max(0,parseInt(v('t'))||0)};
     P=list.map(n=>({n,l:S.lives}));pool=[];round=0;startRound();
   }]]);
+  hostRoom();
 }
 function startRound(){
+  guests.forEach((n,c)=>c.open&&c.send({t:'start'}));
   round++;wrong=[];qi=0;
   const a=mix(alive().slice());
   if(a.length===2)return duel(a,[0,0],0);
@@ -442,7 +445,73 @@ function duel(a,score,n){
   go();
 }
 function win(p){show(`<h1>${esc(p.n)} gewinnt!</h1><p>Alle anderen sind geflogen.</p>`,[['Neues Spiel',setup]])}
-setup();
+// Lobby: Der Host öffnet die Seite mit ?host, alle anderen treten nur mit ihrem Namen bei.
+const PRE='duemmste-fliegt-',params=new URLSearchParams(location.search),guests=new Map();
+let peer,code='',status='Raum wird geöffnet …';
+function lobbyInfo(){
+  const el=document.getElementById('lobby');if(!el)return;
+  const link=location.origin+location.pathname+'?raum='+code;
+  el.innerHTML=status?esc(status):`Raumcode: <b style="font-size:2rem">${code}</b><br>Link für Mitspielende:<br><a style="color:inherit;word-break:break-all" href="${esc(link)}" target="_blank">${esc(link)}</a><br>Beigetreten: ${guests.size}`;
+}
+function hostRoom(){
+  const t=document.getElementById('n');t.oninput=()=>names=t.value;
+  t.closest('.card').insertAdjacentHTML('afterbegin','<p id="lobby"></p>');
+  if(!window.Peer)status='Beitreten per Link geht gerade nicht. Trag die Namen unten ein.';
+  if(!peer&&window.Peer)openRoom();
+  lobbyInfo();
+}
+function openRoom(){
+  try{code=sessionStorage.getItem('raum')||''}catch(e){}
+  if(!code)code=Math.random().toString(36).slice(2,7).toUpperCase();
+  try{sessionStorage.setItem('raum',code)}catch(e){}
+  peer=new Peer(PRE+code);
+  peer.on('open',()=>{status='';lobbyInfo()});
+  peer.on('error',()=>{status='Verbindungsfehler. Lade die Seite neu oder trag die Namen unten ein.';lobbyInfo()});
+  peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
+  peer.on('connection',c=>c.on('data',d=>{
+    const name=String(d&&d.name||'').trim().slice(0,20);if(!name)return;
+    const list=names.split('\n').map(x=>x.trim()).filter(Boolean);
+    const t=document.getElementById('n');
+    const same=list.find(x=>x.toLowerCase()===name.toLowerCase());
+    const taken=[...guests].some(([k,v])=>k.open&&v.toLowerCase()===name.toLowerCase());
+    if(taken)return c.send({t:'no',m:'Dieser Name ist schon vergeben.'});
+    if(!same){
+      if(!t)return c.send({t:'no',m:'Das Spiel läuft schon. Frag den Host, ob er neu startet.'});
+      if(list.length>=10)return c.send({t:'no',m:'Der Raum ist voll (10 Personen).'});
+      list.push(name);names=list.join('\n');t.value=names;
+    }
+    for(const [k,v] of guests)if(v.toLowerCase()===name.toLowerCase())guests.delete(k);
+    guests.set(c,name);
+    c.send({t:'ok'});if(!t)c.send({t:'start'});
+    lobbyInfo();
+  }));
+}
+function join(msg=''){
+  const pre=(params.get('raum')||'').toUpperCase();
+  show(`<h1>Der Dümmste fliegt</h1><div class="card"><label>Dein Name<input id="me" maxlength="20" autocomplete="nickname"></label>
+  <label ${pre?'hidden':''}>Raumcode vom Host<input id="rc" value="${esc(pre)}" autocapitalize="characters"></label><p id="e" role="alert">${esc(msg)}</p></div>`,[['Beitreten',()=>{
+    const name=document.getElementById('me').value.trim(),room=document.getElementById('rc').value.trim().toUpperCase();
+    const e=document.getElementById('e');
+    if(!name||!room){e.textContent='Bitte Name und Raumcode eintragen.';return}
+    if(!window.Peer){e.textContent='Verbindung nicht möglich. Lade die Seite neu.';return}
+    e.textContent='Verbinde …';document.getElementById('b0').disabled=true;
+    const me=new Peer();let done=false;
+    const fail=m=>{if(done)return;done=true;me.destroy();join(m)};
+    const wait=setTimeout(()=>fail('Keine Antwort. Stimmt der Raumcode?'),12000);
+    me.on('error',()=>fail('Raum nicht gefunden. Prüfe den Code.'));
+    me.on('open',()=>{
+      const c=me.connect(PRE+room,{reliable:true});
+      c.on('open',()=>c.send({name}));
+      c.on('data',d=>{
+        clearTimeout(wait);
+        if(d.t==='no')return fail(d.m);
+        show(`<h1>Der Dümmste fliegt</h1><h2>${d.t==='start'?'Das Spiel läuft!':'Du bist dabei, '+esc(name)+'!'}</h2><p>${d.t==='start'?'Schau und hör beim Host zu.':'Warte, bis der Host das Spiel startet. Lass diese Seite offen.'}</p>`);
+      });
+      c.on('close',()=>{done=false;fail('Verbindung zum Host verloren. Tritt mit demselben Namen neu bei.')});
+    });
+  }]]);
+}
+params.has('host')?setup():join();
 </script>
 </body>
 </html>
