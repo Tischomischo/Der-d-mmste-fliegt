@@ -342,7 +342,7 @@ function draw(){
 }
 function setup(){
   show(`<h1>Der Dümmste fliegt</h1><p>Eine Person ist Spielleitung, hält das Gerät, liest vor und sieht die Lösungen.</p>
-  <div class="card"><label>Mitspielende, ein Name pro Zeile (3 bis 10)<textarea id="n" rows="5">${esc(names)}</textarea></label>
+  <div class="card"><div id="joined" aria-live="polite"></div>
   <p>Kategorien (Ü18 nur, wenn alle volljährig sind)</p>${Object.keys(CATS).map(c=>`<label style="display:block"><input type="checkbox" style="width:auto" value="${c}" ${on.includes(c)?'checked':''}> ${c}</label>`).join('')}
   <label>Leben<input id="l" type="number" min="1" max="10" value="${S.lives}"></label>
   <label>Fragen pro Person und Runde<input id="f" type="number" min="1" max="5" value="${S.per}"></label>
@@ -350,7 +350,7 @@ function setup(){
   <label>Eigene Fragen (optional), je Zeile: Frage|Antwort<textarea id="o" rows="3">${esc(own)}</textarea></label><p id="e" role="alert"></p></div>`,
   [['Spiel starten',()=>{
     const v=id=>document.getElementById(id).value;
-    names=v('n');own=v('o');
+    own=v('o');
     const list=[...new Set(names.split('\n').map(x=>x.trim()).filter(Boolean))];
     if(list.length<3||list.length>10){document.getElementById('e').textContent='Bitte 3 bis 10 verschiedene Namen eintragen.';return}
     const sel=[...document.querySelectorAll('[type=checkbox]:checked')].map(x=>x.value);
@@ -453,10 +453,20 @@ function lobbyInfo(){
   const link=location.origin+location.pathname+'?raum='+code;
   el.innerHTML=status?esc(status):`Raumcode: <b style="font-size:2rem">${code}</b><br>Link für Mitspielende:<br><a style="color:inherit;word-break:break-all" href="${esc(link)}" target="_blank">${esc(link)}</a><br>Beigetreten: ${guests.size}`;
 }
+function showJoined(){
+  const el=document.getElementById('joined');if(!el)return;
+  const list=names.split('\n').map(x=>x.trim()).filter(Boolean);
+  el.innerHTML=list.length?list.map((x,i)=>`<p><b>${esc(x)}</b> ist beigetreten <button type="button" data-x="${i}" aria-label="${esc(x)} entfernen">✕</button></p>`).join(''):'<p>Noch niemand beigetreten. Zum Starten braucht ihr mindestens 3 Personen.</p>';
+  el.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{
+    const [gone]=list.splice(+b.dataset.x,1);names=list.join('\n');
+    for(const [c,v] of guests)if(v.toLowerCase()===gone.toLowerCase()){c.send({t:'no',m:'Der Host hat dich entfernt.'});guests.delete(c)}
+    showJoined();lobbyInfo();
+  });
+}
 function hostRoom(){
-  const t=document.getElementById('n');t.oninput=()=>names=t.value;
+  const t=document.getElementById('joined');showJoined();
   t.closest('.card').insertAdjacentHTML('afterbegin','<p id="lobby"></p>');
-  if(!window.Peer)status='Beitreten per Link geht gerade nicht. Trag die Namen unten ein.';
+  if(!window.Peer)status='Beitreten geht gerade nicht. Lade die Seite neu.';
   if(!peer&&window.Peer)openRoom();
   lobbyInfo();
 }
@@ -466,24 +476,24 @@ function openRoom(){
   try{sessionStorage.setItem('raum',code)}catch(e){}
   peer=new Peer(PRE+code);
   peer.on('open',()=>{status='';lobbyInfo()});
-  peer.on('error',()=>{status='Verbindungsfehler. Lade die Seite neu oder trag die Namen unten ein.';lobbyInfo()});
+  peer.on('error',()=>{status='Verbindungsfehler. Lade die Seite neu.';lobbyInfo()});
   peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
   peer.on('connection',c=>c.on('data',d=>{
     const name=String(d&&d.name||'').trim().slice(0,20);if(!name)return;
     const list=names.split('\n').map(x=>x.trim()).filter(Boolean);
-    const t=document.getElementById('n');
+    const t=document.getElementById('joined');
     const same=list.find(x=>x.toLowerCase()===name.toLowerCase());
     const taken=[...guests].some(([k,v])=>k.open&&v.toLowerCase()===name.toLowerCase());
     if(taken)return c.send({t:'no',m:'Dieser Name ist schon vergeben.'});
     if(!same){
       if(!t)return c.send({t:'no',m:'Das Spiel läuft schon. Frag den Host, ob er neu startet.'});
       if(list.length>=10)return c.send({t:'no',m:'Der Raum ist voll (10 Personen).'});
-      list.push(name);names=list.join('\n');t.value=names;
+      list.push(name);names=list.join('\n');
     }
     for(const [k,v] of guests)if(v.toLowerCase()===name.toLowerCase())guests.delete(k);
     guests.set(c,name);
     c.send({t:'ok'});if(!t)c.send({t:'start'});
-    lobbyInfo();
+    showJoined();lobbyInfo();
   }));
 }
 function join(msg=''){
